@@ -32,8 +32,8 @@ private struct Bucket {
     var rate: Int { total == 0 ? 0 : Int((Double(wins) / Double(total) * 100).rounded()) }
 }
 
-/// Нижняя часть окна: итоги, график винрейта по сессиям и список. Открывается кнопкой «История».
-/// Данные не ограничены по времени и количеству: график сжимает длинную историю, список ленивый.
+/// Окно истории: итоги, график винрейта по сессиям и карточки сессий. Открывается кнопкой «История».
+/// Данные не ограничены по времени и количеству: график сжимает длинную историю, карточки ленивые.
 struct HistoryView: View {
     enum Span: CaseIterable {
         case ten, thirty, all
@@ -55,7 +55,7 @@ struct HistoryView: View {
             if sessions.isEmpty {
                 VStack(spacing: 6) {
                     Text("Пока нет сессий").font(.system(size: 13, weight: .medium))
-                    Text("Нажми «Сохранить», чтобы записать текущую\nсессию в историю.")
+                    Text("Нажми «Сохранить» в счётчике, чтобы записать\nтекущую сессию в историю.")
                         .font(.system(size: 12)).foregroundStyle(Palette.mute).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,7 +67,9 @@ struct HistoryView: View {
                 list
             }
         }
-        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
+        .frame(minWidth: 440, minHeight: 420)
+        .background(Palette.background)
+        .preferredColorScheme(.dark)
         .onChange(of: sessions.count) { _, _ in selection = nil; hover = nil }
     }
 
@@ -253,64 +255,104 @@ struct HistoryView: View {
         }
     }
 
-    // MARK: Список
+    // MARK: Карточки
 
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 0) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)], spacing: 12) {
                     ForEach(Array(sessions.indices.reversed()), id: \.self) { i in
-                        row(i)
+                        card(i).id(i)
                     }
                 }
+                .padding(14)
             }
             .scrollIndicators(.hidden)
+            .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
             .onChange(of: selection) { _, sel in
                 if let sel { withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(sel.upperBound, anchor: .center) } }
             }
         }
     }
 
-    private func row(_ i: Int) -> some View {
+    private func verdict(_ s: Session) -> (text: String, color: Color) {
+        if s.total < 5 { return ("Мало сделок", Palette.mute) }
+        if s.rate >= 60 { return ("Хорошая", Palette.win) }
+        if s.rate >= 45 { return ("Средняя", Color(red: 0.98, green: 0.80, blue: 0.30)) }
+        return ("Плохая", Palette.loss)
+    }
+
+    private func minutes(_ s: Session) -> String {
+        let m = max(1, Int(s.end.timeIntervalSince(s.start) / 60))
+        return m >= 60 ? "\(m / 60) ч \(m % 60) мин" : "\(m) мин"
+    }
+
+    private func card(_ i: Int) -> some View {
         let s = sessions[i]
-        return VStack(alignment: .leading, spacing: 5) {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(dayTitle(s.start)).font(.system(size: 13, weight: .medium))
-                Text("\(timeRange(s)) · \(s.total)").font(.system(size: 11)).foregroundStyle(Palette.mute)
+        let v = verdict(s)
+        let share = s.total == 0 ? 0 : Double(s.wins) / Double(s.total)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(dayTitle(s.start)).font(.system(size: 14, weight: .semibold))
+                    Text("\(timeRange(s)) · \(minutes(s))").font(.system(size: 11)).foregroundStyle(Palette.mute)
+                }
+                Spacer(minLength: 4)
+                Button { copySession(i) } label: {
+                    Image(systemName: copiedSession == s.id ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 12))
+                        .foregroundStyle(copiedSession == s.id ? Palette.win : Palette.mute)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Скопировать эту сессию для ИИ")
             }
-            Spacer()
-            HStack(spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(s.wins)").foregroundStyle(Palette.win)
                 Text(":").foregroundStyle(Palette.mute)
                 Text("\(s.losses)").foregroundStyle(Palette.loss)
+                Spacer(minLength: 0)
+                Text("\(s.rate)%").font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(rateColor(s.rate))
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background(Capsule().fill(rateColor(s.rate).opacity(0.16)))
             }
-            .font(.system(size: 13)).monospacedDigit()
-            Text("\(s.rate)%").font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                .foregroundStyle(rateColor(s.rate))
-                .padding(.horizontal, 8).padding(.vertical, 2)
-                .background(Capsule().fill(rateColor(s.rate).opacity(0.16)))
-            Button { copySession(i) } label: {
-                Image(systemName: copiedSession == s.id ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 12))
-                    .foregroundStyle(copiedSession == s.id ? Palette.win : Palette.mute)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
+            .font(.system(size: 26, weight: .light)).monospacedDigit()
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.1))
+                GeometryReader { g in Capsule().fill(rateColor(s.rate)).frame(width: g.size.width * share) }
             }
-            .buttonStyle(.plain)
-            .help("Скопировать эту сессию для ИИ")
-        }
+            .frame(height: 3)
+            HStack(spacing: 6) {
+                Circle().fill(v.color).frame(width: 7, height: 7)
+                Text(v.text).font(.system(size: 12, weight: .medium)).foregroundStyle(v.color)
+                Spacer(minLength: 0)
+                Text("\(s.total) сделок").font(.system(size: 11)).foregroundStyle(Palette.mute)
+            }
             Text(sequenceText(s.trades))
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .lineSpacing(2)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .lineSpacing(3)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                Label("\(longestRun(s.trades, "w"))", systemImage: "arrow.up.right").foregroundStyle(Palette.win)
+                Label("\(longestRun(s.trades, "l"))", systemImage: "arrow.down.right").foregroundStyle(Palette.loss)
+                Text("макс. серии").foregroundStyle(Palette.mute)
+            }
+            .font(.system(size: 11)).labelStyle(.titleAndIcon)
         }
-        .padding(.horizontal, 14).padding(.vertical, 7)
-        .background(Color.white.opacity(selection?.contains(i) == true ? 0.07 : 0))
-        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.04)).frame(height: 1) }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(selection?.contains(i) == true ? 0.09 : 0.045)))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.06), lineWidth: 1))
         .contextMenu {
             Button("Скопировать сессию для ИИ") { copySession(i) }
             Button("Удалить сессию", role: .destructive) { store.deleteSession(s.id) }
         }
+    }
+
+    private func longestRun(_ s: String, _ ch: Character) -> Int {
+        var best = 0, cur = 0
+        for c in s { if c == ch { cur += 1; best = max(best, cur) } else { cur = 0 } }
+        return best
     }
 }

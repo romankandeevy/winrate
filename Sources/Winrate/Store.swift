@@ -59,7 +59,7 @@ final class Store {
     private(set) var archiveTotal = 0
     /// Когда начата текущая сессия (время первой сделки).
     private(set) var currentStart: Date?
-    /// Развёрнута ли история под счётчиком; окно подстраивает высоту через onHistoryToggle.
+    /// Открыто ли окно истории; открывает и закрывает его AppDelegate через onHistoryToggle.
     private(set) var showHistory = false
     @ObservationIgnored var onHistoryToggle: ((Bool) -> Void)?
     private var eventCounter = 0
@@ -132,10 +132,10 @@ final class Store {
         rewriteArchive()
     }
 
-    func toggleHistory() {
-        showHistory.toggle()
-        onHistoryToggle?(showHistory)
-    }
+    /// Кнопка «История»: открывает или закрывает отдельное окно истории.
+    func toggleHistory() { onHistoryToggle?(!showHistory) }
+    /// Окно истории сообщает, открыто оно или нет.
+    func setHistoryOpen(_ open: Bool) { showHistory = open }
 
     // MARK: Хранение
 

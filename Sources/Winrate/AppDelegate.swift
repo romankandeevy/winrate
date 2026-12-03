@@ -10,6 +10,7 @@ private final class FloatingPanel: NSPanel {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = Store()
     private var panel: FloatingPanel!
+    private var historyWindow: NSWindow?
     private var statusItem: NSStatusItem!
     private var hotKey: HotKey?
     private var keyMonitor: Any?
@@ -17,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         makePanel()
-        store.onHistoryToggle = { [weak self] open in self?.resizePanel(open: open) }
+        store.onHistoryToggle = { [weak self] open in self?.setHistory(open: open) }
         makeStatusItem()
         hotKey = HotKey { [weak self] in self?.toggle() }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -97,20 +98,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.panel = panel
     }
 
-    /// История раскрывается вниз: верхний край окна остаётся на месте, высота плавно растёт.
-    private func resizePanel(open: Bool) {
-        let height: CGFloat = open ? Layout.counter + Layout.history : Layout.counter
-        var f = panel.frame
-        f.origin.y = f.maxY - height
-        f.size.height = height
-        if let visible = (panel.screen ?? NSScreen.main)?.visibleFrame, f.origin.y < visible.minY {
-            f.origin.y = visible.minY   // не уходим за нижний край экрана
+    /// История живёт в своём небольшом окне рядом со счётчиком.
+    private func setHistory(open: Bool) {
+        if open {
+            if historyWindow == nil { makeHistoryWindow() }
+            historyWindow?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            store.setHistoryOpen(true)
+        } else {
+            historyWindow?.close()
         }
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.38
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            panel.animator().setFrame(f, display: true)
+    }
+
+    private func makeHistoryWindow() {
+        let w = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 660),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered, defer: false
+        )
+        w.title = "История · Counter Trade"
+        w.titlebarAppearsTransparent = true
+        w.appearance = NSAppearance(named: .darkAqua)
+        w.backgroundColor = NSColor(Palette.background)
+        w.isReleasedWhenClosed = false
+        w.minSize = NSSize(width: 440, height: 420)
+        w.contentView = NSHostingView(rootView: HistoryView(store: store))
+        if !w.setFrameUsingName("CounterTradeHistory") {
+            // Первый раз: слева от счётчика, верхние края вровень.
+            let pf = panel.frame
+            let x = max((NSScreen.main?.visibleFrame.minX ?? 0) + 12, pf.minX - 500 - 12)
+            w.setFrameTopLeftPoint(NSPoint(x: x, y: pf.maxY))
         }
+        w.setFrameAutosaveName("CounterTradeHistory")
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.store.setHistoryOpen(false) }
+        }
+        historyWindow = w
     }
 
     private func setHover(_ inside: Bool) {

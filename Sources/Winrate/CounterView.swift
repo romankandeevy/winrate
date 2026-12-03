@@ -3,7 +3,6 @@ import SwiftUI
 /// Высота частей окна: счётчик всегда виден, история выезжает под ним.
 enum Layout {
     static let counter: CGFloat = 224
-    static let history: CGFloat = 340
 }
 
 enum Palette {
@@ -30,17 +29,11 @@ private func tradesWord(_ n: Int) -> String {
 struct CounterView: View {
     let store: Store
     var body: some View {
-        // Окно то короткое, то высокое. Содержимое полной высоты лежит поверх пустого контейнера, прижатое к верху,
-        // и просто обрезается краем окна: так оно не «ездит» при смене высоты.
-        Color.clear
+                Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Palette.background.opacity(store.idle ? 0.82 : 1))
             .overlay(alignment: .top) {
-                VStack(spacing: 0) {
-                    counter
-                    HistoryView(store: store).frame(width: 300, height: Layout.history)
-                }
-                .frame(width: 300, height: Layout.counter + Layout.history)
+                counter
             }
             .clipped()
             .ignoresSafeArea()
