@@ -46,6 +46,7 @@ struct HistoryView: View {
     @State private var hover: Int?
     @State private var selection: ClosedRange<Int>?
     @State private var copied = false
+    @State private var copiedSession: Session.ID?
 
     private var sessions: [Session] { store.sessions }
 
@@ -231,6 +232,17 @@ struct HistoryView: View {
         .overlay(alignment: .top) { if !sessions.isEmpty { Rectangle().fill(Palette.line).frame(height: 1) } }
     }
 
+    private func copySession(_ i: Int) {
+        let s = sessions[i]
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(Report.make(session: s, number: i + 1, of: sessions.count, store: store), forType: .string)
+        withAnimation { copiedSession = s.id }
+        Task {
+            try? await Task.sleep(for: .seconds(1.8))
+            withAnimation { if copiedSession == s.id { copiedSession = nil } }
+        }
+    }
+
     private func copyReport() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(Report.make(store), forType: .string)
@@ -278,6 +290,15 @@ struct HistoryView: View {
                 .foregroundStyle(rateColor(s.rate))
                 .padding(.horizontal, 8).padding(.vertical, 2)
                 .background(Capsule().fill(rateColor(s.rate).opacity(0.16)))
+            Button { copySession(i) } label: {
+                Image(systemName: copiedSession == s.id ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 12))
+                    .foregroundStyle(copiedSession == s.id ? Palette.win : Palette.mute)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Скопировать эту сессию для ИИ")
         }
             Text(sequenceText(s.trades))
                 .font(.system(size: 13, weight: .bold, design: .rounded))
@@ -287,6 +308,9 @@ struct HistoryView: View {
         .padding(.horizontal, 14).padding(.vertical, 7)
         .background(Color.white.opacity(selection?.contains(i) == true ? 0.07 : 0))
         .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.04)).frame(height: 1) }
-        .contextMenu { Button("Удалить сессию", role: .destructive) { store.deleteSession(s.id) } }
+        .contextMenu {
+            Button("Скопировать сессию для ИИ") { copySession(i) }
+            Button("Удалить сессию", role: .destructive) { store.deleteSession(s.id) }
+        }
     }
 }

@@ -44,6 +44,36 @@ enum Report {
         return (w, t)
     }
 
+    /// Сводка одной сессии для ИИ: порядок сделок, серии, поведение внутри сессии и, для сравнения, общий винрейт по журналу.
+    static func make(session s: Session, number: Int, of count: Int, store: Store) -> String {
+        let a = Array(s.trades)
+        let archive = store.sessions
+        let allW = archive.reduce(0) { $0 + $1.wins }, allN = archive.reduce(0) { $0 + $1.total }
+        var o = "# Counter Trade: одна торговая сессия\n\n"
+        o += "Сформировано: \(stamp.string(from: Date())) (\(TimeZone.current.identifier)).\n"
+        o += "Это журнал побед и поражений трейдера за одну сессию. Данных о размере сделок, инструментах и риске нет - только порядок и время результатов.\n"
+        o += "Обозначения: + = победа, − = поражение. Порядок плюсов и минусов - главное, что здесь есть.\n\n"
+        o += "## Сессия\n"
+        o += "- Номер: \(number) из \(count)\n"
+        o += "- Время: \(stamp.string(from: s.start)) - \(stamp.string(from: s.end)), длилась \(max(1, Int(s.end.timeIntervalSince(s.start) / 60))) мин\n"
+        o += "- Сделок: \(s.total), побед: \(s.wins), поражений: \(s.losses), винрейт: \(pct(s.wins, s.total))\n"
+        if allN > 0 { o += "- Для сравнения, винрейт по всем сохранённым сессиям: \(pct(allW, allN)) (\(allN) сделок)\n" }
+        o += "- Самая длинная серия побед: \(longest(s.trades, "w")), серия поражений: \(longest(s.trades, "l"))\n"
+        o += "\n## Последовательность\n\(signs(s.trades))\n\nСерии подряд: \(runs(s.trades))\n"
+        o += "\n## Поведение внутри сессии\n"
+        for (title, prefix) in [("После победы (+)", "w"), ("После поражения (−)", "l"), ("После 2 поражений подряд (−−)", "ll"), ("После 2 побед подряд (++)", "ww")] {
+            let r = after(prefix, in: [s.trades])
+            if r.total > 0 { o += "- \(title): следующая сделка выиграна в \(pct(r.wins, r.total)) (\(r.total) случаев)\n" }
+        }
+        if a.count >= 6 {
+            let h = a.count / 2
+            let fw = a[..<h].filter { $0 == "w" }.count, sw = a[h...].filter { $0 == "w" }.count
+            o += "- Первая половина сессии: \(pct(fw, h)), вторая половина: \(pct(sw, a.count - h))\n"
+        }
+        o += "\n## Задача\nПроанализируй эту сессию. Что видно в порядке плюсов и минусов: чередование, серии, срыв после поражений, усталость к концу. Была ли это хорошая сессия и когда её стоило остановить. Дай 2-3 конкретных вывода. Если данных мало, так и скажи. Не делай вид, что знаешь размер сделок или инструменты: их здесь нет.\n"
+        return o
+    }
+
     static func make(_ store: Store) -> String {
         var all = store.sessions
         if !store.history.isEmpty { all.append(Session(start: store.currentStart ?? Date(), end: Date(), trades: store.currentTrades)) }
