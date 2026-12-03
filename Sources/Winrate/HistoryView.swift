@@ -261,7 +261,8 @@ struct HistoryView: View {
 
     private func row(_ i: Int) -> some View {
         let s = sessions[i]
-        return HStack(spacing: 10) {
+        return VStack(alignment: .leading, spacing: 5) {
+        HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(dayTitle(s.start)).font(.system(size: 13, weight: .medium))
                 Text("\(timeRange(s)) · \(s.total)").font(.system(size: 11)).foregroundStyle(Palette.mute)
@@ -277,6 +278,11 @@ struct HistoryView: View {
                 .foregroundStyle(rateColor(s.rate))
                 .padding(.horizontal, 8).padding(.vertical, 2)
                 .background(Capsule().fill(rateColor(s.rate).opacity(0.16)))
+        }
+            Text(sequenceText(s.trades))
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .lineSpacing(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 14).padding(.vertical, 7)
         .background(Color.white.opacity(selection?.contains(i) == true ? 0.07 : 0))

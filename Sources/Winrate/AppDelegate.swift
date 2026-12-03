@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func makePanel() {
         let panel = FloatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 300, height: 196),
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: Layout.counter),
             styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered, defer: false
         )
@@ -74,19 +74,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let host = NSHostingView(rootView: CounterView(store: store))
         host.sizingOptions = []   // размер окна задаём сами, SwiftUI его не подгоняет
-        host.frame = NSRect(x: 0, y: 0, width: 300, height: 196)
+        host.frame = NSRect(x: 0, y: 0, width: 300, height: Layout.counter)
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
         if panel.setFrameUsingName("WinratePanel") {
             // Размер фиксирован: сохраняем только положение, верхний край остаётся на месте.
             var f = panel.frame
-            f.origin.y += f.height - 196
-            f.size = NSSize(width: 300, height: 196)
+            f.origin.y += f.height - Layout.counter
+            f.size = NSSize(width: 300, height: Layout.counter)
             panel.setFrame(f, display: false)
         } else if let screen = NSScreen.main {
             // Первый запуск: правый верхний угол экрана.
             let v = screen.visibleFrame
-            panel.setFrame(NSRect(x: v.maxX - 300 - 24, y: v.maxY - 196 - 24, width: 300, height: 196), display: false)
+            panel.setFrame(NSRect(x: v.maxX - 300 - 24, y: v.maxY - Layout.counter - 24, width: 300, height: Layout.counter), display: false)
         }
 
         // Когда мышь ушла - окно становится полупрозрачным и не закрывает график.

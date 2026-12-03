@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Высота частей окна: счётчик всегда виден, история выезжает под ним.
 enum Layout {
-    static let counter: CGFloat = 196
+    static let counter: CGFloat = 224
     static let history: CGFloat = 340
 }
 
@@ -57,6 +57,7 @@ struct CounterView: View {
             }
             .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
             footer
+            SequenceStrip(history: store.history)
         }
         .frame(width: 300, height: Layout.counter)
         .overlay { ConfettiLayer(trigger: store.confettiID) }
@@ -316,4 +317,45 @@ private struct ConfettiLayer: View {
             start = nil
         }
     }
+}
+
+
+/// Порядок сделок текущей сессии: «+» победа, «−» поражение, новые справа. Показываются последние, всё остальное - в истории.
+struct SequenceStrip: View {
+    let history: [Store.Side]
+    private let capacity = 24
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if history.isEmpty {
+                Text("Порядок сделок появится здесь").font(.system(size: 11)).foregroundStyle(Palette.mute)
+            } else {
+                if history.count > capacity {
+                    Text("…").font(.system(size: 12)).foregroundStyle(Palette.mute).frame(width: 11)
+                }
+                ForEach(Array(history.suffix(capacity).enumerated()), id: \.offset) { _, side in
+                    Text(side == .win ? "+" : "−")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(side == .win ? Palette.win : Palette.loss)
+                        .frame(width: 11)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .frame(width: 300, height: 28)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
+    }
+}
+
+/// Строка сделок «wlw…» цветными «+» и «−» (для списка истории).
+func sequenceText(_ trades: String) -> AttributedString {
+    var out = AttributedString()
+    for ch in trades {
+        var piece = AttributedString(ch == "w" ? "+" : "−")
+        piece.foregroundColor = ch == "w" ? Palette.win : Palette.loss
+        out += piece
+        out += AttributedString(" ")
+    }
+    return out
 }
